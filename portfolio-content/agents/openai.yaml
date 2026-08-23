@@ -1,0 +1,3 @@
+display_name: Portfolio Content
+short_description: Add project and blog content to Byron's portfolio.
+default_prompt: Add a portfolio project entry or blog post, using GitHub-hosted images when possible and asking before commit/push.

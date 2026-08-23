@@ -19,7 +19,7 @@ Use coarse-to-fine comment/backout isolation.
 4. Stop when mismatch returns.
 5. Rewrite only that chunk with hydration-safe patterns.
 
-## Practical Sequence
+## Practical Sequence (General)
 
 1. Disable custom render overrides first (high signal).
 2. Restore plain baseline render path.
@@ -28,19 +28,51 @@ Use coarse-to-fine comment/backout isolation.
 5. Re-enable `pre` wrappers/controls.
 6. Re-enable mermaid/client-only visuals last.
 
+## Practical Sequence (Async Route Pages)
+
+1. Reduce route to static content (no `createAsync`, no list rendering).
+2. Re-enable one async section only.
+3. Re-enable second async section only.
+4. If each works alone but fails together, split into separate `Suspense` islands.
+5. Re-enable list iteration in steps:
+   - scalar render (`count` only)
+   - list loop with native elements
+   - styled/components wrappers
+6. Keep each suspect step as a single small delta so regressions are attributable.
+
 ## Fix Patterns
 
 - Keep SSR and initial client DOM identical.
-- Move dynamic branching to `onMount`.
-- Replace render-time branching with post-mount attribute/content updates.
-- Use query params for tab state and hash for heading anchors to avoid state collisions.
-- Add retry scroll after hydration when anchor targets appear after async/tab render.
+- Move dynamic branching to `onMount` only when truly client-only behavior is needed.
+- Prefer one async resource per `Suspense` boundary for unrelated sections.
+- Replace shared mixed-resource list gates with section-local gates.
+- Keep list ordering deterministic across SSR/client.
+- If `grouped().length` works but `For each={grouped()}` fails, suspect row subtree hydration ownership and isolate row markup/component boundaries.
 
 ## Debug Signals
 
 - `template2 is not a function` with content flash: likely tree mismatch.
-- Works when custom markdown components are removed: problem is in overrides.
+- `Hydration Mismatch. Unable to find DOM nodes for hydration key ...` with `data-source-loc`: use the source location to isolate that exact JSX subtree first.
+- Routes with Ark/overlay selects that stabilize when `skipPortal` is enabled: treat portal ownership as the first suspect.
+- Works when one section is removed, fails when both are present: boundary interaction problem.
 - Works until one feature re-enabled: culprit localized.
+- `ReferenceError: document is not defined` with `@zag-js/splitter` frames (`removeGlobalCursor` / `clearGlobalCursor`): Splitter machine cleanup is running in server context.
+
+## Recent Incident Pattern (Vacation Planner)
+
+Use this order for similar failures:
+
+1. Check for framework machine stack traces first.
+   - If stack includes `@zag-js/splitter`, remove/gate Splitter immediately and verify with static CSS columns.
+2. Revert pre-hydration "effective state" memos that can change `Show` gates.
+   - Example: derived IDs that pick first record (`selected || firstItem`) caused route subtree ownership flips during hydration.
+3. Disable portalling in select/popover wrappers on SSR routes.
+   - Keep overlays in-tree first; only re-enable portals after hydration is stable.
+4. Re-run verification in this order:
+   - hard refresh `/`
+   - direct deep-link URL load
+   - in-app navigation between tabs/views
+   - `pnpm type-check`
 
 ## Example Prompts
 
